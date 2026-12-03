@@ -1,0 +1,27 @@
+[project]
+name = "paper-compass"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.1",
+    "fastembed>=0.9.1",
+    "httpx>=0.29.0",
+    "lightgbm>=4.7.0",
+    "numpy>=2.5.5",
+    "openai>=3.63.0",
+    "pgvector>=0.5.1",
+    "psycopg[binary,pool]>=3.3.9",
+    "pyjwt[crypto]>=2.15.1",
+    "pymupdf>=2.2",
+    "python-dotenv>=1.2.4",
+    "scipy>=1.18.1",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+pipeline = [
+    "optuna>=5.1.0",
+    "scikit-learn>=1.9.1",
+    "sentence-transformers>=6.3.0",
+    "shap>=0.54.1",
+]
