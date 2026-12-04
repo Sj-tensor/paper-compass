@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { API, token } from "@/lib/api";
 
@@ -29,6 +29,8 @@ export function PdfViewer({ id, onSelect, ref }: { id: string; onSelect: (t: str
   const [scale, setScale] = useState(1);
   const [err, setErr] = useState("");
   const done = useRef(new Map<number, Promise<void>>());
+  const texts = useRef(new Map<number, Promise<void>>());
+  const drawn = useRef(1);
 
   useEffect(() => {
     let dead = false, d: PDFDocumentProxy | undefined;
@@ -38,7 +40,7 @@ export function PdfViewer({ id, onSelect, ref }: { id: string; onSelect: (t: str
       d = await lib.getDocument({ url: `${API}/papers/${id}/pdf`, httpHeaders: { authorization: `Bearer ${await token()}` } }).promise;
       const v = (await d.getPage(1)).getViewport({ scale: 1 });
       if (dead) return void d.loadingTask.destroy();
-      done.current.clear();
+      done.current = new Map(); texts.current = new Map();
       setSize({ w: v.width, h: v.height });
       setScale((box.current!.clientWidth - 40) / v.width);
       setDoc(d);
@@ -47,26 +49,40 @@ export function PdfViewer({ id, onSelect, ref }: { id: string; onSelect: (t: str
   }, [id]);
 
   function render(n: number) {
-    if (!done.current.has(n)) done.current.set(n, (async () => {
+    const pages = done.current; // replaced when the width changes, so an old drawing can see it is stale
+    if (!pages.has(n)) pages.set(n, (async () => {
       const lib = await import("pdfjs-dist");
       const el = box.current!.querySelector<HTMLElement>(`[data-page="${n}"]`)!;
       const page = await doc!.getPage(n);
       const v = page.getViewport({ scale }), dpr = window.devicePixelRatio || 1;
       el.style.width = `${v.width}px`; el.style.height = `${v.height}px`;
       const canvas = el.querySelector("canvas")!, layer = el.querySelector<HTMLElement>(".textLayer")!;
-      canvas.width = v.width * dpr; canvas.height = v.height * dpr;
-      await page.render({ canvas, viewport: v, transform: dpr === 1 ? undefined : [dpr, 0, 0, dpr, 0, 0] }).promise;
-      layer.replaceChildren();
-      await new lib.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: v }).render();
-    })().catch((e) => { done.current.delete(n); console.error("pdf page", n, e); }));
-    return done.current.get(n)!;
+      const copy = document.createElement("canvas"); // draw off screen, so a resize does not flash white
+      copy.width = v.width * dpr; copy.height = v.height * dpr;
+      await page.render({ canvas: copy, viewport: v, transform: dpr === 1 ? undefined : [dpr, 0, 0, dpr, 0, 0] }).promise;
+      if (done.current === pages) { canvas.width = copy.width; canvas.height = copy.height; canvas.getContext("2d")!.drawImage(copy, 0, 0); }
+      // CSS scales the text layer, so one build per page is enough.
+      if (!texts.current.has(n)) texts.current.set(n, new lib.TextLayer({ textContentSource: page.streamTextContent(), container: layer, viewport: v }).render());
+      await texts.current.get(n);
+    })().catch((e) => { pages.delete(n); console.error("pdf page", n, e); }));
+    return pages.get(n)!;
   }
 
   useEffect(() => {
     if (!doc) return;
+    const ro = new ResizeObserver(() => { const w = box.current!.clientWidth - 40; if (w > 0) setScale(w / size.w); });
+    ro.observe(box.current!);
+    return () => ro.disconnect();
+  }, [doc]);
+
+  // Keep the same place in the paper when the width changes.
+  useLayoutEffect(() => { box.current!.scrollTop *= scale / drawn.current; drawn.current = scale; }, [scale]);
+
+  useEffect(() => {
+    if (!doc) return;
     const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && render(+(e.target as HTMLElement).dataset.page!)), { root: box.current, rootMargin: "600px" });
-    box.current!.querySelectorAll("[data-page]").forEach((p) => io.observe(p));
-    return () => io.disconnect();
+    const wait = setTimeout(() => { done.current = new Map(); box.current!.querySelectorAll("[data-page]").forEach((p) => io.observe(p)); }, 150);
+    return () => { clearTimeout(wait); io.disconnect(); };
   }, [doc, scale]);
 
   useImperativeHandle(ref, () => ({

@@ -1,18 +1,19 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Sketch } from "@/components/Sketch";
 import { supabase } from "@/lib/api";
 
 export default function Login() {
   const [signup, setSignup] = useState(false);
   const [err, setErr] = useState("");
+  useEffect(() => setSignup(location.hash === "#new"), []);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const cred = { email: String(f.get("email")), password: String(f.get("password")) };
     const { error } = signup ? await supabase.auth.signUp(cred) : await supabase.auth.signInWithPassword(cred);
     if (error) setErr(error.message);
-    else location.href = "/";
+    else location.href = "/dashboard";
   }
   return (
     <main className="narrow">

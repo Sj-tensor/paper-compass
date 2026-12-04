@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { useEffect, useState } from "react";
 
 export const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_KEY!);
 export const API = process.env.NEXT_PUBLIC_API_URL!;
@@ -9,6 +10,12 @@ export const FIELDS = ["Computer Science", "Physics", "Mathematics", "Statistics
 
 export async function token() {
   return (await supabase.auth.getSession()).data.session?.access_token ?? "";
+}
+
+export function useSignedIn() {
+  const [on, setOn] = useState(false);
+  useEffect(() => { token().then((t) => setOn(!!t)); }, []);
+  return on;
 }
 
 async function call(path: string, init: RequestInit = {}) {
@@ -26,8 +33,8 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
 }
 
 /** POST, then read server-sent events. */
-export async function stream(path: string, body: unknown, on: (ev: any) => void) {
-  const reader = (await call(path, { method: "POST", body: JSON.stringify(body) })).body!.pipeThrough(new TextDecoderStream()).getReader();
+export async function stream(path: string, body: unknown, on: (ev: any) => void, signal?: AbortSignal) {
+  const reader = (await call(path, { method: "POST", body: JSON.stringify(body), signal })).body!.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
   for (;;) {
     const { done, value } = await reader.read();

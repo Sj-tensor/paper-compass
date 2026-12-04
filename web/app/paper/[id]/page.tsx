@@ -1,8 +1,10 @@
 "use client";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/Markdown";
 import { PdfViewer, type PdfHandle } from "@/components/PdfViewer";
+import { Splitter } from "@/components/Splitter";
 import { api, stream, type Paper } from "@/lib/api";
 
 type Msg = { role: "user" | "assistant"; content: string; quote?: string; tools?: string[] };
@@ -47,13 +49,14 @@ export default function PaperChat() {
   return (
     <main className="split">
       <PdfViewer id={id} ref={pdf} onSelect={setSel} />
+      <Splitter />
       <section className="chat" aria-label="Chat">
         <h3>{paper?.title ?? "…"}</h3>
         <div className="msgs">
           {!msgs.length && <p className="muted">{ready ? "Ask about this paper. Select text in the PDF to add it here." : err ? "" : "Reading the paper…"}</p>}
           {msgs.map((m, i) => (
             <div key={i} className={`msg ${m.role}`}>
-              {m.quote && <blockquote>{m.quote}</blockquote>}
+              {m.quote && <blockquote className="clamp">{m.quote}</blockquote>}
               {m.role === "user" ? m.content : m.content ? <Markdown text={m.content} /> : busy && i === msgs.length - 1 ? "…" : ""}
               {m.tools?.map((t, j) => <div className="tag" key={j}>↪ {t}</div>)}
             </div>))}
@@ -61,7 +64,17 @@ export default function PaperChat() {
           <div ref={end} />
         </div>
         <form onSubmit={send}>
-          {sel && <div className="selcard"><span>{sel}</span><button type="button" className="link" aria-label="Remove selected text" onClick={() => setSel("")}>✕</button></div>}
+          <MotionConfig reducedMotion="user"><AnimatePresence>
+            {sel && (
+              <motion.div className="selwrap" initial={{ opacity: 0, height: 0, y: 8 }} animate={{ opacity: 1, height: "auto", y: 0 }} exit={{ opacity: 0, height: 0, y: 8 }} transition={{ duration: 0.2 }}>
+                <div className="selcard">
+                  <div><b>Selected text</b><p className="clamp">{sel}</p></div>
+                  <button type="button" aria-label="Remove selected text" onClick={() => setSel("")}>
+                    <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M1 1l8 8M9 1L1 9" /></svg>
+                  </button>
+                </div>
+              </motion.div>)}
+          </AnimatePresence></MotionConfig>
           <div className="row"><input value={q} aria-label="Message" placeholder="Ask about this paper" onChange={(e) => setQ(e.target.value)} /><button className="btn" disabled={busy || !ready}>Send</button></div>
         </form>
       </section>
