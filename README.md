@@ -7,8 +7,13 @@ A research assistant that recommends arXiv papers, answers research questions wi
 - **Recommendations:** papers in your field and related work from other fields, each with model-derived reasons.
 - **Ask:** cited summaries of existing work, plus clearly labeled AI-suggested research gaps.
 - **Paper chat:** retrieval-augmented Q&A with text selection, navigation, and highlighting in the PDF.
+- **Paper map:** a live graph of recommended papers. Colors show fields and lines show citations.
+
+![Paper map](docs/paper-map.jpg)
 
 ## Architecture
+
+![Architecture diagram](docs/architecture.jpg)
 
 | Layer | Technology |
 |---|---|
