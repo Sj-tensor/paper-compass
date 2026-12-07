@@ -40,7 +40,7 @@ ids = [p[0] for p in papers]; by_oa = {oa[i]["oa"]: i for i in ids}
 cites = {(i, by_oa[r]) for i in ids for r in oa[i]["refs"] if r in by_oa and by_oa[r] != i}
 with psycopg.connect(DB, autocommit=False) as c:
     c.execute("set search_path=public,extensions"); register_vector(c)
-    c.execute("truncate papers, citations")
+    c.execute("truncate papers, citations cascade")   # cascade: saved papers point to papers
     with c.cursor().copy("copy papers from stdin") as cp:
         for p, e in zip(papers, emb): cp.write_row((*p, "[" + ",".join(f"{x:.6f}" for x in e) + "]"))
     with c.cursor().copy("copy citations from stdin") as cp:
