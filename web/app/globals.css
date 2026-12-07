@@ -62,6 +62,7 @@ input { width: 100%; background: var(--bg); border: 1px solid var(--line); borde
 blockquote { border-left: 3px solid var(--accent); padding-left: 8px; color: var(--muted); font-size: 13px; max-height: 80px; overflow: hidden; margin-bottom: 6px; }
 .selcard .clamp, .msg blockquote.clamp { -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .selwrap { overflow: hidden; }
+.chat textarea { flex: 1; min-width: 0; resize: none; font: inherit; font-size: 15px; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; max-height: 140px; field-sizing: content; }
 .selcard { display: flex; gap: 10px; align-items: flex-start; background: var(--quiet); border-left: 3px solid var(--accent); border-radius: 10px; padding: 8px 8px 9px 12px; margin-bottom: 8px; font-size: 13px; line-height: 1.45; }
 .selcard > div { flex: 1; min-width: 0; } .selcard b { font-size: 12px; font-weight: 600; color: var(--accent); } .selcard p { color: var(--muted); }
 .selcard button { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; transition: background-color .18s, color .18s; } .selcard button:hover { background: var(--line); color: var(--ink); }

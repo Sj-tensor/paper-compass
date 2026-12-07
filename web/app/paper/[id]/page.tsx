@@ -20,31 +20,38 @@ export default function PaperChat() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const run = useRef<AbortController | null>(null);
 
   useEffect(() => {
     api<Paper>(`/papers/${id}`).then(setPaper).catch((e) => setErr(e.message));
     api(`/papers/${id}/index`, "POST").then(() => setReady(true)).catch((e) => setErr(e.message));
+    return () => run.current?.abort();
   }, [id]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs]);
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
+  async function send(e?: React.FormEvent) {
+    e?.preventDefault();
     if (!q.trim() || busy || !ready) return;
+    const ctl = (run.current = new AbortController());
     const history: Msg[] = [...msgs.filter((m) => m.content), { role: "user", content: q, quote: sel }];
     setMsgs([...history, { role: "assistant", content: "" }]);
     setQ(""); setSel(""); setBusy(true); setErr("");
     const patch = (f: (m: Msg) => Msg) => setMsgs((ms) => [...ms.slice(0, -1), f(ms[ms.length - 1])]);
     try {
       await stream(`/papers/${id}/chat`, { messages: history.slice(-12).map(({ role, content }) => ({ role, content: content.slice(0, 8000) })), selection: sel }, (ev) => {
+        if (ctl.signal.aborted) return;
         if (ev.type === "text") patch((m) => ({ ...m, content: m.content + ev.text }));
         else if (ev.type === "tool") {
           pdf.current?.goTo(ev.page, ev.quote ?? ev.section);
           patch((m) => ({ ...m, tools: [...(m.tools ?? []), ev.quote ? `Highlighted text on page ${ev.page}` : `Went to ${ev.section ?? `page ${ev.page}`}`] }));
         } else if (ev.type === "error") setErr(ev.text);
-      });
-    } catch (e: any) { setErr(e.message); }
-    setBusy(false);
+      }, ctl.signal);
+    } catch (e: any) { if (!ctl.signal.aborted) setErr(e.message); }
+    if (run.current === ctl) setBusy(false);
   }
+
+  // Stop keeps the part of the answer that already came in.
+  function stop() { run.current?.abort(); setBusy(false); }
 
   return (
     <main className="split">
@@ -75,7 +82,11 @@ export default function PaperChat() {
                 </div>
               </motion.div>)}
           </AnimatePresence></MotionConfig>
-          <div className="row"><input value={q} aria-label="Message" placeholder="Ask about this paper" onChange={(e) => setQ(e.target.value)} /><button className="btn" disabled={busy || !ready}>Send</button></div>
+          <div className="row">
+            <textarea rows={1} value={q} aria-label="Message" placeholder="Ask about this paper" onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+            {busy ? <button type="button" className="btn" onClick={stop}>Stop</button> : <button className="btn" disabled={!ready}>Send</button>}
+          </div>
         </form>
       </section>
     </main>
