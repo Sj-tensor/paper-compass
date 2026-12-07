@@ -18,6 +18,7 @@ const up = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 } };
 const PATHS = {
   send: "M12 19V5M5 12l7-7 7 7", back: "M19 12H5M12 19l-7-7 7-7", down: "M12 5v14M5 12l7 7 7-7", check: "M5 13l4 4L19 7", history: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3.5 2", trash: "M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13", close: "M6 6l12 12M18 6L6 18",
   edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z", copy: "M9 9h11v11H9zM5 15H4V4h11v1", papers: "M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6",
+  download: "M12 4v11M7 10l5 5 5-5M5 20h14",
 };
 const Icon = ({ name }: { name: keyof typeof PATHS }) => (
   <svg className="icon" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={PATHS[name]} /></svg>
@@ -85,6 +86,27 @@ function Papers({ sources, links, asked, open, setOpen }: { sources: Source[]; l
     </motion.section>
   );
   return <AnimatePresence mode="wait" initial={false}>{view}</AnimatePresence>;
+}
+
+/** The conversation as Markdown. Each answer keeps its own numbered references, like in the app. */
+function toMarkdown(msgs: Msg[]) {
+  const first = msgs.find((m) => m.role === "user")?.content.replace(/\s+/g, " ") ?? "Conversation";
+  const out = [`# ${first}`, "", `*Exported from Paper Compass on ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}. Answers use paper abstracts and can be wrong.*`, ""];
+  for (const m of msgs.filter((m) => m.content)) {
+    if (m.role === "user") { out.push(`## ${m.content.replace(/\s+/g, " ")}`, ""); continue; }
+    out.push(m.content.trim().replace(/^(#{1,5}) /gm, "$1# "), ""); // answer headings go one level under the question
+    if (m.sources?.length) out.push("**Papers**", "", ...m.sources.map((s, i) => `- [${i + 1}] ${s.title}. ${s.authors} (${s.year}). ${s.id ? `https://arxiv.org/abs/${s.id}` : s.url ?? ""}`.trimEnd()), "");
+  }
+  return out.join("\n");
+}
+
+function download(msgs: Msg[]) {
+  const name = (msgs.find((m) => m.role === "user")?.content ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([toMarkdown(msgs)], { type: "text/markdown" }));
+  a.download = `${name || "conversation"}.md`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function when(iso: string) {
@@ -206,7 +228,10 @@ export default function Ask() {
       <section className={`ask ${msgs.length ? "" : "fresh"}`} aria-label="Conversation">
         <div className="askbar">
           <button className="act" onClick={() => setPast(true)}><Icon name="history" />History</button>
-          {msgs.length > 0 && <button className="act" onClick={reset}><Icon name="edit" />New chat</button>}
+          {msgs.length > 0 && <div>
+            {!busy && <button className="act" onClick={() => download(msgs)}><Icon name="download" />Export</button>}
+            <button className="act" onClick={reset}><Icon name="edit" />New chat</button>
+          </div>}
         </div>
         <AnimatePresence>{past && <History current={chat} onOpen={load} onDelete={remove} onClose={() => setPast(false)} />}</AnimatePresence>
         <div className="msgs" ref={box} onScroll={(e) => { const b = e.currentTarget; stick.current = b.scrollHeight - b.scrollTop - b.clientHeight < 60; setAway(!stick.current); }}>
