@@ -368,6 +368,39 @@ def index(pid: str = Depends(paper_id), _=Depends(user)):
     return {"sections": ensure_chunks(pid)[1]}
 
 
+# ---------- saved paper chats ----------
+class PaperMsg(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=50000)
+    quote: str | None = Field(None, max_length=4000)          # text the user selected in the PDF
+    tools: list[str] | None = Field(None, max_length=20)      # "Went to page 3" notes under an answer
+
+class PaperHistoryIn(BaseModel):
+    messages: list[PaperMsg] = Field(min_length=1, max_length=200)
+
+
+@app.get("/papers/{pid}/history")
+def get_history(pid: str = Depends(paper_id), uid=Depends(user)):
+    with pool.connection() as c:
+        r = c.execute("select messages from paper_chats where user_id=%s and paper_id=%s", (uid, pid)).fetchone()
+    return r[0] if r else []
+
+
+@app.put("/papers/{pid}/history")
+def put_history(body: PaperHistoryIn, pid: str = Depends(paper_id), uid=Depends(user)):
+    with pool.connection() as c:
+        c.execute("""insert into paper_chats(user_id,paper_id,messages) values(%s,%s,%s)
+            on conflict(user_id,paper_id) do update set messages=excluded.messages,updated_at=now()""",
+            (uid, pid, Jsonb([m.model_dump(exclude_none=True) for m in body.messages])))
+    return {"saved": True}
+
+
+@app.delete("/papers/{pid}/history")
+def delete_history(pid: str = Depends(paper_id), uid=Depends(user)):
+    with pool.connection() as c: c.execute("delete from paper_chats where user_id=%s and paper_id=%s", (uid, pid))
+    return {"deleted": True}
+
+
 class PaperChatIn(BaseModel):
     messages: list[Msg] = Field(min_length=1, max_length=40)
     selection: str = Field("", max_length=4000)

@@ -25,6 +25,7 @@ export default function PaperChat() {
   useEffect(() => {
     api<Paper>(`/papers/${id}`).then(setPaper).catch((e) => setErr(e.message));
     api(`/papers/${id}/index`, "POST").then(() => setReady(true)).catch((e) => setErr(e.message));
+    api<Msg[]>(`/papers/${id}/history`).then((ms) => setMsgs((now) => (now.length ? now : ms))).catch((e) => setErr(e.message));
     return () => run.current?.abort();
   }, [id]);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs]);
@@ -34,9 +35,10 @@ export default function PaperChat() {
     if (!q.trim() || busy || !ready) return;
     const ctl = (run.current = new AbortController());
     const history: Msg[] = [...msgs.filter((m) => m.content), { role: "user", content: q, quote: sel }];
-    setMsgs([...history, { role: "assistant", content: "" }]);
+    let all: Msg[] = [...history, { role: "assistant", content: "" }];
+    setMsgs(all);
     setQ(""); setSel(""); setBusy(true); setErr("");
-    const patch = (f: (m: Msg) => Msg) => setMsgs((ms) => [...ms.slice(0, -1), f(ms[ms.length - 1])]);
+    const patch = (f: (m: Msg) => Msg) => { all = [...all.slice(0, -1), f(all[all.length - 1])]; setMsgs(all); };
     try {
       await stream(`/papers/${id}/chat`, { messages: history.slice(-12).map(({ role, content }) => ({ role, content: content.slice(0, 8000) })), selection: sel }, (ev) => {
         if (ctl.signal.aborted) return;
@@ -47,7 +49,14 @@ export default function PaperChat() {
         } else if (ev.type === "error") setErr(ev.text);
       }, ctl.signal);
     } catch (e: any) { if (!ctl.signal.aborted) setErr(e.message); }
+    // Save after each answer, also a stopped one, so the chat is here next time.
+    const keep = all.filter((m) => m.content).slice(-200).map((m) => ({ ...m, quote: m.quote || undefined }));
+    if (keep.length) api(`/papers/${id}/history`, "PUT", { messages: keep }).catch(() => setErr("Could not save this conversation."));
     if (run.current === ctl) setBusy(false);
+  }
+
+  async function clear() {
+    try { await api(`/papers/${id}/history`, "DELETE"); setMsgs([]); setErr(""); } catch (e: any) { setErr(e.message); }
   }
 
   // Stop keeps the part of the answer that already came in.
@@ -58,7 +67,10 @@ export default function PaperChat() {
       <PdfViewer id={id} ref={pdf} onSelect={setSel} />
       <Splitter />
       <section className="chat" aria-label="Chat">
-        <h3>{paper?.title ?? "…"}</h3>
+        <div className="row between">
+          <h3>{paper?.title ?? "…"}</h3>
+          {msgs.length > 0 && !busy && <button className="act" onClick={clear}>Clear chat</button>}
+        </div>
         <div className="msgs">
           {!msgs.length && <p className="muted">{ready ? "Ask about this paper. Select text in the PDF to add it here." : err ? "" : "Reading the paper…"}</p>}
           {msgs.map((m, i) => (
