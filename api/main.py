@@ -215,7 +215,7 @@ def paper(pid: str = Depends(paper_id), _=Depends(user)):
 # ---------- LLM ----------
 def llm():
     key = os.getenv("OPENROUTER_API_KEY")
-    if not key: raise HTTPException(503, "Put OPENROUTER_API_KEY in Final_Project/.env, then restart the API")
+    if not key: raise HTTPException(503, "Put OPENROUTER_API_KEY in the .env file at the project root, then restart the API")
     return OpenAI(base_url="https://openrouter.ai/api/v1", api_key=key)
 
 
@@ -368,7 +368,7 @@ def index(pid: str = Depends(paper_id), _=Depends(user)):
     return {"sections": ensure_chunks(pid)[1]}
 
 
-class ChatIn(BaseModel):
+class PaperChatIn(BaseModel):
     messages: list[Msg] = Field(min_length=1, max_length=40)
     selection: str = Field("", max_length=4000)
 
@@ -399,7 +399,7 @@ def run_tool(name, args, path, secs):
 
 
 @app.post("/papers/{pid}/chat")
-def chat(body: ChatIn, pid: str = Depends(paper_id), _=Depends(user)):
+def chat(body: PaperChatIn, pid: str = Depends(paper_id), _=Depends(user)):
     client = llm(); path, secs = ensure_chunks(pid)
     q = body.messages[-1].content
     v = Vector(embed_query(f"{q} {body.selection}"[:1500]))
