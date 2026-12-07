@@ -67,11 +67,20 @@ Requires Docker, Node.js 22, [uv](https://docs.astral.sh/uv/), the [Supabase CLI
 
 Open http://localhost:3001. API documentation is at http://localhost:8000/docs.
 
+## Tests
+
+```bash
+uv run pytest
+```
+
+GitHub Actions runs these tests and builds the web app on every push and pull request.
+
 ## Structure
 
 ```
 api/        REST API, recommender, PDF processing
 pipeline/   Data ingestion and model training
 supabase/   Database schema
+tests/      Unit tests for the recommender and PDF processing
 web/        Web application
 ```

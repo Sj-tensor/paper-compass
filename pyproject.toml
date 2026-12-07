@@ -19,9 +19,16 @@ dependencies = [
 ]
 
 [dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
 pipeline = [
     "optuna>=5.1.0",
     "scikit-learn>=1.9.1",
     "sentence-transformers>=6.3.0",
     "shap>=0.54.1",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["api"]
+testpaths = ["tests"]
